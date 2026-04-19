@@ -1,0 +1,25 @@
+[project]
+name = "city-plan-rl"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+# CityLearn pins scikit-learn<=1.2.2; those wheels exist for cp310–cp311 only (not 3.12+).
+requires-python = ">=3.10,<3.12"
+dependencies = [
+    "citylearn>=2.5.0",
+    "matplotlib>=3.7.0",
+    "numpy>=1.21.6,<2",
+    "scikit-learn>=1.0.2,<=1.2.2",
+    "torch>=2.0.0",
+    "wandb>=0.26.0",
+]
+
+# Resolve torch from the cu124 wheel index (requires driver >= 550, supports CUDA 12.4).
+# The default PyPI wheel (cu130) requires CUDA 13.0 which most cluster nodes don't yet support.
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
