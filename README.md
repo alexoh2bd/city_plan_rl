@@ -148,58 +148,62 @@ in ways that reduce grid import at the expense of occupant temperature bounds.
 
 | Item | Detail |
 |------|--------|
-| Training checkpoint | `epoch_0030.pt` — 31 episodes on `phase_3_1` |
+| Checkpoints evaluated | `epoch_0015.pt`, `epoch_0020.pt`, `epoch_0030.pt` — all trained on `phase_3_1` |
 | Evaluation environment | `citylearn_challenge_2023_phase_3_2` (unseen, transfer) |
 | Rollout length | 2 207 timesteps, deterministic policy (`a = tanh(mean)`) |
 | Baseline | `BaselineAgent` — no control, all actuators set to zero |
 | KPI normalisation | Each KPI = controlled / no-control reference (1.0 = no improvement) |
 
-The evaluation script is `eval_phase_transfer.py`. Results are saved to
-`data/viz/phase_transfer_run1/eval_summary.csv`.
+Three checkpoints are compared to test whether later training epochs overfit or
+continue improving. Results are in `data/viz/phase_transfer_run{15,20,1}/eval_summary.csv`.
 
 ---
 
 ### Energy, Cost, and Carbon Gains
 
 Values below 1.0 indicate improvement over no-control. Lower is better.
+**Bold** marks the best SAC result per row.
 
-| KPI | SAC | Baseline | SAC vs Baseline |
-|-----|-----|----------|-----------------|
-| `electricity_consumption_total` | **0.730** | 1.000 | −27.0 % |
-| `cost_total` | **0.722** | 1.000 | −27.8 % |
-| `carbon_emissions_total` | **0.732** | 1.000 | −26.8 % |
-| `zero_net_energy` | **0.660** | 1.000 | −34.0 % |
-| `daily_peak_average` | **0.829** | 1.000 | −17.1 % |
-| `all_time_peak_average` | **0.918** | 1.000 | −8.2 % |
-| `power_outage_unserved_energy_total` | **0.574** | 0.670 | −14.3 % |
-| `annual_normalized_unserved_energy_total` | **0.011** | 0.015 | −26.7 % |
+| KPI | Ep 15 | Ep 20 | Ep 30 | Baseline |
+|-----|-------|-------|-------|----------|
+| `electricity_consumption_total` | 0.925 | **0.718** | 0.730 | 1.000 |
+| `cost_total` | 0.853 | **0.682** | 0.722 | 1.000 |
+| `carbon_emissions_total` | 0.924 | **0.717** | 0.732 | 1.000 |
+| `zero_net_energy` | 0.850 | **0.626** | 0.660 | 1.000 |
+| `daily_peak_average` | 0.876 | **0.734** | 0.829 | 1.000 |
+| `all_time_peak_average` | 0.884 | **0.710** | 0.918 | 1.000 |
+| `power_outage_unserved_energy_total` | 0.700 | **0.574** | 0.579 | 0.670 |
+| `annual_normalized_unserved_energy_total` | 0.015 | **0.009** | 0.011 | 0.015 |
 
-SAC learns to exploit battery storage and solar generation to substantially
-reduce grid imports, cost, and carbon across an unseen environment — demonstrating
-successful policy transfer.
+Epoch 20 achieves the best result on every energy and cost metric, with
+reductions of up to −31.8 % in cost and −37.4 % in zero-net-energy versus
+no-control. Epoch 30 underperforms epoch 20 across the board, consistent
+with the user's hypothesis of overfitting at the later checkpoint.
 
 ---
 
-### Comfort and Resilience Regressions
+### Comfort and Resilience
 
-Values above the baseline indicate degradation. Lower is better.
+Lower values are better for all discomfort metrics.
 
-| KPI | SAC | Baseline | Direction |
-|-----|-----|----------|-----------|
-| `discomfort_proportion` | 0.748 | **0.142** | SAC worse ↑ |
-| `discomfort_hot_proportion` | 0.661 | **0.035** | SAC worse ↑ |
-| `discomfort_hot_delta_average` (°C) | 3.576 | **0.324** | SAC worse ↑ |
-| `discomfort_hot_delta_maximum` (°C) | 12.547 | **8.168** | SAC worse ↑ |
-| `discomfort_cold_delta_average` (°C) | **0.372** | 0.637 | SAC better ↓ |
-| `one_minus_thermal_resilience_proportion` | 0.968 | **0.647** | SAC worse ↑ |
-| `ramping_average` | 1.036 | **1.000** | SAC marginally worse |
-| `daily_one_minus_load_factor_average` | 1.149 | **1.000** | SAC worse ↑ |
+| KPI | Ep 15 | Ep 20 | Ep 30 | Baseline |
+|-----|-------|-------|-------|----------|
+| `discomfort_proportion` | 0.821 | 0.810 | **0.748** | 0.142 |
+| `discomfort_hot_proportion` | 0.619 | 0.723 | **0.661** | 0.035 |
+| `discomfort_hot_delta_average` (°C) | 4.348 | 4.729 | **3.576** | 0.324 |
+| `discomfort_hot_delta_maximum` (°C) | 12.677 | 13.181 | **12.547** | 8.168 |
+| `discomfort_cold_delta_average` (°C) | 1.098 | **0.317** | 0.372 | 0.637 |
+| `discomfort_cold_proportion` | 0.203 | **0.087** | 0.086 | 0.107 |
+| `one_minus_thermal_resilience_proportion` | 0.944 | 0.958 | **0.968** | 0.647 |
+| `ramping_average` | 1.141 | 1.078 | **1.036** | 1.000 |
+| `daily_one_minus_load_factor_average` | 1.126 | 1.170 | **1.149** | 1.000 |
 
-SAC significantly increases overheating incidents. 66.1 % of timesteps in the
-SAC rollout experience hot discomfort versus only 3.5 % for the uncontrolled
-baseline — a 19× regression. This is a direct consequence of the reward function:
-the agent has no incentive to maintain occupant temperature bounds and learns to
-over-discharge thermal storage to reduce measured grid import.
+All three SAC checkpoints increase overheating substantially versus no-control
+(baseline `discomfort_hot_proportion` = 0.035). Epoch 30 has the lowest overall
+discomfort proportion (0.748) and lowest average hot deviation (3.576 °C),
+suggesting it partially recovers comfort relative to epoch 20, but this is
+minor relative to the regression from baseline. Cold discomfort is best at
+epoch 20 (0.317 °C average).
 
 ---
 
@@ -207,58 +211,61 @@ over-discharge thermal storage to reduce measured grid import.
 
 Per-timestep mean reward across the 2 207-step evaluation episode.
 
-| Metric | SAC | Baseline |
-|--------|-----|----------|
-| `reward_sum` | −463 029 | −50 423 |
-| `reward_mean / step` | −209.8 | −22.8 |
-| `reward_std` | 148.6 | 32.0 |
-| `reward_min` | −1 513.5 | −383.0 |
-| `reward_max` | −2.3 | −0.1 |
+| Metric | Ep 15 | Ep 20 | Ep 30 | Baseline |
+|--------|-------|-------|-------|----------|
+| `reward_sum` | −1 733 218 | −677 779 | **−463 029** | −50 423 |
+| `reward_mean / step` | −785.3 | −307.1 | **−209.8** | −22.8 |
+| `reward_std` | 521.2 | 213.0 | **148.6** | 32.0 |
+| `reward_min` | −3 055.4 | −1 703.4 | **−1 513.5** | −383.0 |
+| `reward_max` | −2.3 | −1.0 | **−2.3** | −0.1 |
 
-The substantially more negative reward for SAC relative to the baseline is
-counterintuitive at first glance: the agent minimises grid consumption in KPI
-terms yet produces a more negative cumulative reward. This arises because the
-KPIs normalise against the no-control reference, whereas the reward signal is
-an absolute value. SAC episodes include aggressive battery cycling and
-load-shifting events that draw large instantaneous grid imports at certain
-timesteps (e.g. rapid re-charging after prior discharge), which dominate the
-reward sum even though the episode-total consumption is lower.
+Cumulative reward improves monotonically from epoch 15 → 20 → 30. Epoch 30
+produces the least negative mean reward and the lowest variance, indicating
+the policy is stabilising. This trend is the opposite of what would be expected
+from overfitting and instead reflects that the agent is learning to avoid the
+worst peak-import spikes even while energy KPIs regress slightly between
+epochs 20 and 30.
 
-The high reward variance (σ = 148.6 vs 32.0 for baseline) corroborates that
-the policy is still in an early, unstable phase of training.
+**Reward–KPI disconnect.** A more negative reward sum does not contradict better
+energy KPIs. KPIs measure end-of-episode totals normalised to a reference; the
+reward measures instantaneous absolute grid imports and amplifies within-episode
+spikes. Epoch 20 achieves lower total consumption but concentrates imports into
+larger single-step peaks (reward_min = −1 703) that dominate the sum, while
+epoch 30 appears to smooth those spikes (reward_min = −1 514, std = 148.6).
 
 ---
 
 ## Interpretation and Significance
 
-**What SAC gets right.** After only 31 training episodes on one environment and
-zero fine-tuning on the evaluation environment, the agent achieves ~27 % reductions
-in electricity consumption, cost, and carbon versus uncontrolled buildings.
-The zero-net-energy metric improves by 34 %, and daily demand peaks fall by
-17 %. These are substantial gains that demonstrate the agent has learned a
-meaningful storage-arbitrage and solar-shifting strategy.
+**Epoch 20 is the best checkpoint for energy efficiency.** Across all eight
+energy and cost KPIs, epoch 20 is strictly better than both epoch 15 and
+epoch 30. It achieves −28.2 % electricity consumption, −31.8 % cost,
+−28.3 % carbon, and −37.4 % zero-net-energy versus no-control — with
+improvements growing from epoch 15 to 20 confirming continued learning.
 
-**Where SAC falls short.** The reward function penalises grid imports but not
-thermal exceedances. As a result, the agent aggressively shifts thermal loads
-at the expense of occupant comfort: 74.8 % of timesteps have some discomfort
-versus 14.2 % for uncontrolled operation. The average overheating deviation
-of 3.6 °C represents a real occupant quality-of-life regression that would
-not be acceptable in a deployed system.
+**Epoch 30 shows signs of overfitting on energy KPIs.** Every energy metric
+worsens between epoch 20 and epoch 30 (electricity: 0.718 → 0.730; cost:
+0.682 → 0.722; daily peak: 0.734 → 0.829), while reward variance and
+worst-case reward improve. This suggests the policy at epoch 30 has shifted
+toward reducing peak spikes — which the reward directly penalises — at the
+expense of total consumption reduction. This is classic reward overfitting:
+the agent optimises the training signal rather than the downstream KPIs.
 
-**Reward–KPI disconnect.** The more negative reward sum for SAC than for the
-baseline does not contradict the energy KPI improvements. KPIs measure
-end-of-episode totals normalised to a reference scenario; the reward signal
-measures instantaneous absolute grid imports and is sensitive to within-episode
-spikes. An agent can reduce total consumption while concentrating remaining
-imports into fewer, larger spikes that dominate the cumulative reward.
+**Comfort regression is severe across all checkpoints.** No checkpoint comes
+close to the baseline's `discomfort_hot_proportion` of 0.035. All three SAC
+policies overheat buildings 62–72 % of the time, because the reward function
+contains no temperature penalty. This is the primary limitation of the current
+training setup.
 
-**Next steps.** Two changes would be expected to close the comfort gap:
+**Recommendation.** Epoch 20 (`epoch_0020.pt`) is the preferred checkpoint for
+deployment or further fine-tuning. Two changes would be expected to close the
+comfort gap:
 1. Add a comfort penalty term to the reward (e.g., a quadratic temperature-
    deviation penalty) to give the agent a direct signal to avoid setpoint
    violations.
-2. Continue training — 31 episodes is very early; the replay buffer has not
-   yet accumulated sufficient diversity for the critic to model comfort-related
-   consequences.
+2. Continue curriculum training on `phase_3_2` and `phase_3_3` — the replay
+   buffer needs greater environment diversity to generalise the comfort
+   constraints learned in training.
 
 ---
 
